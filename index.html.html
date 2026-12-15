@@ -1,0 +1,1371 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sala de Aula da Prô Mari</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-outer: #0c0a18;
+      --chalkboard: #14532d;
+      --chalkboard-border: #78350f;
+      --accent-gold: #facc15;
+      --accent-pink: #f43f5e;
+      --pixel-white: #f8fafc;
+      --box-bg: rgba(15, 23, 42, 0.94);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-outer);
+      font-family: 'Press Start 2P', monospace;
+      color: var(--pixel-white);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Moldura vertical 9:16 estilo jogo portátil */
+    #game-shell {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      max-width: 450px;
+      max-height: 850px;
+      background: #1e293b;
+      overflow: hidden;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.9), 0 0 0 3px #334155;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (min-width: 500px) {
+      #game-shell {
+        height: 94vh;
+        border-radius: 24px;
+      }
+    }
+
+    canvas#game-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      z-index: 1;
+    }
+
+    /* Camada de UI */
+    #ui-layer {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 12px;
+      pointer-events: none;
+    }
+
+    /* Barra superior */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      gap: 8px;
+      z-index: 25;
+    }
+
+    .scene-badge {
+      background: rgba(15, 23, 42, 0.88);
+      border: 2px solid #facc15;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 8px;
+      line-height: 1.4;
+      color: #fef08a;
+      text-shadow: 2px 2px 0 #000;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .scene-badge.visible {
+      opacity: 1;
+    }
+
+    #audio-btn {
+      pointer-events: auto;
+      width: 42px;
+      height: 42px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 3px solid #f8fafc;
+      border-radius: 10px;
+      color: #fff;
+      font-family: inherit;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #020617;
+      flex-shrink: 0;
+    }
+
+    #audio-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #020617;
+    }
+
+    /* Tela Inicial */
+    #title-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 58px 18px 28px;
+      text-align: center;
+      pointer-events: auto;
+    }
+
+    .title-header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.78);
+      border: 3px solid #facc15;
+      border-radius: 18px;
+      padding: 14px 12px;
+      box-shadow: 0 6px 0 #090d16;
+    }
+
+    .star-subtitle {
+      font-size: 9px;
+      color: #fde047;
+      letter-spacing: 1px;
+    }
+
+    .main-logo {
+      font-size: 20px;
+      line-height: 1.35;
+      color: #ffffff;
+      text-shadow:
+        0 3px 0 #e11d48,
+        0 6px 0 #0f172a;
+    }
+
+    .title-footer {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .sound-notice {
+      font-size: 8px;
+      line-height: 1.6;
+      color: #fef08a;
+      background: rgba(15, 23, 42, 0.85);
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 2px solid #facc15;
+      animation: pulseText 1.3s infinite ease-in-out;
+    }
+
+    @keyframes pulseText {
+      0%, 100% { transform: scale(0.98); opacity: 0.75; }
+      50% { transform: scale(1.02); opacity: 1; }
+    }
+
+    .pill-cta {
+      width: 100%;
+      max-width: 340px;
+      padding: 17px 20px;
+      border-radius: 999px;
+      border: 3px solid #fef08a;
+      background: linear-gradient(180deg, #e11d48 0%, #be123c 100%);
+      color: #fff;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 11px;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #4c0519, 0 10px 24px rgba(225, 29, 72, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .pill-cta:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #4c0519;
+    }
+
+    /* Quadro Verde Interativo (Lousa) */
+    #chalkboard-ui {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+      margin-top: 6px;
+      background: linear-gradient(180deg, #166534 0%, #14532d 100%);
+      border: 6px solid #78350f;
+      outline: 3px solid #451a03;
+      border-radius: 14px;
+      padding: 12px 12px 14px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.65), inset 0 0 18px rgba(0, 0, 0, 0.35);
+      pointer-events: auto;
+      position: relative;
+    }
+
+    #chalkboard-ui.active {
+      display: flex;
+    }
+
+    .chalk-question {
+      font-size: 9.5px;
+      line-height: 1.65;
+      color: #f8fafc;
+      text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.5);
+      border-bottom: 2px dashed rgba(255, 255, 255, 0.3);
+      padding-bottom: 8px;
+    }
+
+    .chalk-options {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: relative;
+      min-height: 136px;
+    }
+
+    .chalk-opt-btn {
+      width: 100%;
+      text-align: left;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 2px solid rgba(255, 255, 255, 0.65);
+      background: rgba(20, 83, 45, 0.9);
+      color: #ffffff;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 9px;
+      line-height: 1.4;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #052e16;
+      transition: transform 0.1s, background 0.15s, opacity 0.25s;
+    }
+
+    .chalk-opt-btn:hover {
+      background: rgba(22, 101, 52, 1);
+      border-color: #fde047;
+    }
+
+    .chalk-opt-btn:active {
+      transform: translateY(2px);
+    }
+
+    .chalk-opt-btn.correct-selected {
+      background: #15803d;
+      border-color: #fde047;
+      color: #fef08a;
+      box-shadow: 0 0 12px rgba(250, 204, 21, 0.6);
+    }
+
+    .chalk-opt-btn.vanished {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.8);
+    }
+
+    /* Botão fujão fora da lousa */
+    #runaway-opt-btn {
+      position: absolute;
+      z-index: 35;
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: 3px solid #fde047;
+      background: #14532d;
+      color: #fff;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 9px;
+      cursor: pointer;
+      box-shadow: 0 5px 12px rgba(0, 0, 0, 0.75);
+      pointer-events: auto;
+      display: none;
+      transition: left 0.14s cubic-bezier(0.22, 1, 0.36, 1), top 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Rodapé de ação (Próxima cena) */
+    #bottom-action {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+      z-index: 20;
+    }
+
+    .btn-next-scene {
+      width: 100%;
+      padding: 15px 14px;
+      border-radius: 14px;
+      border: 3px solid #fef08a;
+      background: linear-gradient(180deg, #eab308 0%, #ca8a04 100%);
+      color: #1e1b4b;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 10px;
+      line-height: 1.5;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #713f12, 0 8px 20px rgba(0, 0, 0, 0.65);
+      animation: popIn 0.25s ease-out;
+    }
+
+    .btn-next-scene:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #713f12;
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0.88); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    /* Toast de mensagens */
+    #feedback-toast {
+      position: absolute;
+      top: 52%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.95);
+      z-index: 40;
+      width: 86%;
+      background: #0f172a;
+      border: 3px solid #facc15;
+      border-radius: 14px;
+      padding: 14px 14px;
+      font-size: 9.5px;
+      line-height: 1.7;
+      text-align: center;
+      color: #fef08a;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.85);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    #feedback-toast.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    /* Overlay dramático do Cenário 3 (Opção C) */
+    #blackout-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 50;
+      background: #000000;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      pointer-events: auto;
+    }
+
+    #blackout-overlay.active {
+      display: flex;
+    }
+
+    .alert-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      border: 3px solid #ef4444;
+      background: rgba(127, 29, 29, 0.35);
+      border-radius: 16px;
+      padding: 22px 18px;
+      animation: alertPulse 0.6s infinite alternate;
+    }
+
+    @keyframes alertPulse {
+      from { box-shadow: 0 0 10px rgba(239, 68, 68, 0.4); }
+      to { box-shadow: 0 0 26px rgba(239, 68, 68, 0.95); }
+    }
+
+    .alert-icon {
+      font-size: 32px;
+      color: #facc15;
+    }
+
+    .alert-text {
+      font-size: 11px;
+      line-height: 1.8;
+      color: #fecaca;
+    }
+
+    /* Carta final aberta */
+    #letter-modal {
+      position: absolute;
+      inset: 0;
+      z-index: 55;
+      background: rgba(9, 13, 22, 0.92);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      pointer-events: auto;
+    }
+
+    #letter-modal.active {
+      display: flex;
+    }
+
+    .envelope-card {
+      width: 100%;
+      background: #fefce8;
+      color: #1e1b4b;
+      border: 4px solid #f59e0b;
+      border-radius: 18px;
+      padding: 22px 18px;
+      text-align: center;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.85);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      animation: letterOpen 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes letterOpen {
+      from { transform: scale(0.4) rotate(-4deg); opacity: 0; }
+      to { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    .letter-header {
+      font-size: 11px;
+      color: #e11d48;
+      line-height: 1.5;
+    }
+
+    .letter-message {
+      font-size: 10px;
+      line-height: 1.9;
+      color: #1e293b;
+      background: #fef9c3;
+      border: 2px dashed #eab308;
+      border-radius: 12px;
+      padding: 14px 12px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-shell">
+    <!-- Canvas Pixel Art -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Mensagem flutuante -->
+    <div id="feedback-toast"></div>
+
+    <!-- Botão fujão que escapa da lousa -->
+    <button id="runaway-opt-btn" type="button"></button>
+
+    <!-- Camada de UI -->
+    <div id="ui-layer">
+      <div>
+        <div class="top-bar">
+          <div id="scene-badge" class="scene-badge">Cena 1 de 3</div>
+          <button id="audio-btn" type="button" title="Música Anos 90" aria-label="Música">♪</button>
+        </div>
+
+        <!-- Quadro Verde (Lousa) com Pergunta e 3 Opções -->
+        <div id="chalkboard-ui">
+          <div id="chalk-question" class="chalk-question"></div>
+          <div id="chalk-options" class="chalk-options"></div>
+        </div>
+      </div>
+
+      <!-- Tela Inicial -->
+      <div id="title-screen">
+        <div class="title-header">
+          <div class="star-subtitle">★ EDIÇÃO ESPECIAL ANOS 90 ★</div>
+          <h1 class="main-logo">Sala de Aula<br>da Prô Mari</h1>
+        </div>
+
+        <div class="title-footer">
+          <div class="sound-notice">🔊 Som ligado • Aumente o volume!</div>
+          <button id="start-btn" class="pill-cta" type="button">
+            <span>Iniciar jornada</span>
+            <span>&gt;</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Botão de avançar cena no rodapé -->
+      <div id="bottom-action"></div>
+    </div>
+
+    <!-- Tela Preta + Alerta (Cenário 3 Opção C) -->
+    <div id="blackout-overlay">
+      <div id="alert-box" class="alert-box hidden">
+        <div class="alert-icon">⚠️</div>
+        <div class="alert-text">ATENÇÃO!<br><br>Algo inesperado aconteceu na sala de aula...</div>
+      </div>
+    </div>
+
+    <!-- Carta Final Aberta -->
+    <div id="letter-modal">
+      <div class="envelope-card">
+        <div style="font-size: 28px;">💌</div>
+        <div class="letter-header">♥ Carta da Prô Mari ♥</div>
+        <p class="letter-message">
+          "Vocês são os melhores alunos do mundo, sinto muita falta de vocês e amo cada um de vocês!"
+        </p>
+        <button id="replay-btn" class="btn-next-scene" type="button">
+          Jogar novamente ↺
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * TRILHA SONORA CHIPTUNE ANOS 90 (WEB AUDIO API)
+     * Inspirada nos clássicos temas alegres de plataforma 16-bit dos anos 90
+     * ============================================================================
+     */
+    class NinetiesChiptune {
+      constructor() {
+        this.ctx = null;
+        this.isMuted = false;
+        this.isPlaying = false;
+        this.timer = null;
+        this.step = 0;
+
+        // Melodia vibrante estilo jogo de plataforma anos 90 (Dó Maior / Sol)
+        this.lead = [
+          659.25, 659.25, 0, 659.25, 0, 523.25, 659.25, 0,
+          783.99, 0, 0, 0, 392.00, 0, 0, 0,
+          523.25, 0, 0, 392.00, 0, 0, 329.63, 0,
+          440.00, 0, 493.88, 0, 466.16, 440.00, 0, 0,
+          392.00, 659.25, 783.99, 880.00, 0, 698.46, 783.99, 0,
+          659.25, 0, 523.25, 587.33, 493.88, 0, 0, 0
+        ];
+
+        this.bass = [
+          130.81, 0, 196.00, 0, 130.81, 0, 196.00, 0,
+          196.00, 0, 246.94, 0, 196.00, 0, 146.83, 0,
+          130.81, 0, 196.00, 0, 164.81, 0, 196.00, 0,
+          174.61, 0, 220.00, 0, 196.00, 0, 246.94, 0,
+          130.81, 0, 196.00, 0, 174.61, 0, 220.00, 0,
+          196.00, 0, 146.83, 0, 130.81, 0, 196.00, 0
+        ];
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      startMusic() {
+        this.init();
+        if (this.isPlaying) return;
+        this.isPlaying = true;
+        this.step = 0;
+        this.timer = setInterval(() => this.tick(), 165);
+      }
+
+      tick() {
+        if (this.isMuted || !this.ctx) return;
+        const idx = this.step % this.lead.length;
+        const n1 = this.lead[idx];
+        const n2 = this.bass[idx];
+
+        if (n1 > 0) this.playNote(n1, 0.13, 'square', 0.04);
+        if (n2 > 0) this.playNote(n2, 0.14, 'triangle', 0.06);
+        // Chimbal 8-bit leve no contratempo
+        if (idx % 2 === 1) this.playNoise(0.03, 0.015);
+        this.step++;
+      }
+
+      playNote(freq, dur, type = 'square', vol = 0.06, delay = 0) {
+        if (this.isMuted) return;
+        this.init();
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      }
+
+      playNoise(dur, vol) {
+        if (this.isMuted || !this.ctx) return;
+        const bufferSize = this.ctx.sampleRate * dur;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + dur);
+        noise.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start();
+      }
+
+      sfxClick() {
+        this.playNote(784, 0.07, 'square', 0.07);
+      }
+
+      sfxDodge() {
+        this.playNote(520, 0.05, 'sawtooth', 0.06, 0);
+        this.playNote(880, 0.08, 'sawtooth', 0.06, 0.04);
+      }
+
+      sfxCorrect() {
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        notes.forEach((n, i) => this.playNote(n, 0.14, 'square', 0.08, i * 0.08));
+      }
+
+      sfxCheer() {
+        const notes = [587.33, 739.99, 880.00, 1174.66, 1318.51];
+        notes.forEach((n, i) => this.playNote(n, 0.15, 'square', 0.08, i * 0.07));
+      }
+
+      sfxAlert() {
+        this.playNote(220, 0.22, 'sawtooth', 0.1, 0);
+        this.playNote(185, 0.28, 'sawtooth', 0.1, 0.22);
+      }
+
+      toggleMute() {
+        this.isMuted = !this.isMuted;
+        return this.isMuted;
+      }
+    }
+
+    const audio = new NinetiesChiptune();
+
+    /**
+     * ============================================================================
+     * PIXEL ART SPRITES (PRÔ MARI COM ORELHAS DE MICKEY & CABELO LONGO + ALUNOS)
+     * ============================================================================
+     */
+    const PALETTE = {
+      '.': null,
+      'K': '#111827', // Contorno preto / orelhas Mickey
+      'R': '#ef4444', // Laço vermelho Minnie/Mickey
+      'W': '#ffffff', // Bolinhas do laço / camisa
+      'H': '#4a2511', // Cabelo castanho longo da Prô Mari
+      'h': '#6d381c', // Brilho cabelo
+      'S': '#f7c59f', // Pele
+      'E': '#f43f5e', // Coração / Bochecha
+      'P': '#ec4899', // Vestido/blusa rosa Prô Mari
+      'p': '#be185d', // Sombra rosa
+      'Y': '#facc15', // Régua amarela / Laço
+      'B': '#2563eb', // Uniforme meninos azul
+      'G': '#10b981', // Uniforme meninas verde/turquesa
+      'M': '#78350f', // Carteira madeira
+      'D': '#1e293b', // Calça/saia escura
+      'C': '#92400e', // Cabelo castanho aluno
+      'L': '#eab308', // Cabelo loiro aluno
+    };
+
+    // Prô Mari com orelhas de Mickey, lacinho vermelho, cabelo longo e régua
+    const SPRITE_PRO_MARI = [
+      '..KKKK....KKKK..',
+      '.KKKKKK..KKKKKK.',
+      '.KKKKKKRRKKKKKK.',
+      '..KKKKRWRRKKKK..',
+      '...KHHHHHHHHK...',
+      '..KHHhHHHHhHHK..',
+      '..KHSSSSSSSHK...',
+      '..KHSKSSKSsHK...',
+      '..KHESSSSEsHK...',
+      '..KHHSSSSSHHK...',
+      '.KHHPPPPPPPPHHK.',
+      '.KHHPPPPPPPPYHK.',
+      '.KHHSSPPPPSSYHK.',
+      '.KHH..PPPP..YHK.',
+      '..KK..DDDD..YK..',
+      '.....KK..KK.....'
+    ];
+
+    // Prô Mari com olhos de coração (Cenário 3 - Opção B)
+    const SPRITE_PRO_MARI_LOVE = [
+      '..KKKK....KKKK..',
+      '.KKKKKK..KKKKKK.',
+      '.KKKKKKRRKKKKKK.',
+      '..KKKKRWRRKKKK..',
+      '...KHHHHHHHHK...',
+      '..KHHhHHHHhHHK..',
+      '..KHSSSSSSSHK...',
+      '..KHEESSEEsHK...',
+      '..KHEESSEEsHK...',
+      '..KHHSSSSSHHK...',
+      '.KHHPPPPPPPPHHK.',
+      '.KHHPPPPPPPPYHK.',
+      '.KHHSSPPPPSSYHK.',
+      '.KHH..PPPP..YHK.',
+      '..KK..DDDD..YK..',
+      '.....KK..KK.....'
+    ];
+
+    // Menino sentado (normal)
+    const SPRITE_BOY = [
+      '....KKKKKK......',
+      '...KCCCCCCK.....',
+      '..KCCCCCCCCK....',
+      '..KSSSSSSSK.....',
+      '..KSKSSKSK......',
+      '..KSSSSSSK......',
+      '...KBBBBK.......',
+      '..KBBBBBBK......',
+      '.KSSBBBBSSK.....',
+      '.KMMMMMMMMK.....',
+      '.KMMMMMMMMK.....',
+      '..KK....KK......'
+    ];
+
+    // Menino pulando com os 2 braços levantados ("eeeee")
+    const SPRITE_BOY_CHEER = [
+      '.KK.KKKKKK.KK...',
+      '.KSSKCCCCKSSK...',
+      '..KCCCCCCCCK....',
+      '..KSSSSSSSK.....',
+      '..KSKSSKSK......',
+      '..KSSSSSSK......',
+      '...KBBBBK.......',
+      '..KBBBBBBK......',
+      '...KDDDDK.......',
+      '...KD..DK.......',
+      '..KK....KK......',
+      '................'
+    ];
+
+    // Menina sentada (normal)
+    const SPRITE_GIRL = [
+      '....KKKKKK......',
+      '...KLLLLLLK.....',
+      '..KLLSSSSLLK....',
+      '..KLSKSSKSLK....',
+      '..KLESSSSELK....',
+      '..KLLSSSSLLK....',
+      '...KGGGGK.......',
+      '..KGGGGGGK......',
+      '.KSSGGGGSSK.....',
+      '.KMMMMMMMMK.....',
+      '.KMMMMMMMMK.....',
+      '..KK....KK......'
+    ];
+
+    // Menina pulando com os 2 braços levantados ("eeeee")
+    const SPRITE_GIRL_CHEER = [
+      '.KK.KKKKKK.KK...',
+      '.KSSKLLLLKSSK...',
+      '..KLLSSSSLLK....',
+      '..KLSKSSKSLK....',
+      '..KLESSSSELK....',
+      '..KLLSSSSLLK....',
+      '...KGGGGK.......',
+      '..KGGGGGGK......',
+      '...KDDDDK.......',
+      '...KD..DK.......',
+      '..KK....KK......',
+      '................'
+    ];
+
+    const SPRITE_HEART = [
+      '.EE..EE.',
+      'EEEEEEEE',
+      'EEEEEEEE',
+      'EEEEEEEE',
+      '.EEEEEE.',
+      '..EEEE..',
+      '...EE...',
+      '........'
+    ];
+
+    /**
+     * ============================================================================
+     * ESTADO DO JOGO E DADOS DOS 3 CENÁRIOS
+     * ============================================================================
+     */
+    const state = {
+      screen: 'title',
+      scene: 1,
+      time: 0,
+      students: [],
+      particles: [],
+      mariX: 0.16,
+      mariLoveEyes: false,
+      studentsCheering: false,
+      studentsHugging: false,
+      answered: false,
+      toastTimer: null
+    };
+
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const shell = document.getElementById('game-shell');
+
+    const titleScreen = document.getElementById('title-screen');
+    const sceneBadge = document.getElementById('scene-badge');
+    const chalkboardUI = document.getElementById('chalkboard-ui');
+    const chalkQuestion = document.getElementById('chalk-question');
+    const chalkOptions = document.getElementById('chalk-options');
+    const runawayOptBtn = document.getElementById('runaway-opt-btn');
+    const bottomAction = document.getElementById('bottom-action');
+    const feedbackToast = document.getElementById('feedback-toast');
+    const blackoutOverlay = document.getElementById('blackout-overlay');
+    const alertBox = document.getElementById('alert-box');
+    const letterModal = document.getElementById('letter-modal');
+
+    // Cria os 10 alunos (5 meninos e 5 meninas) em 2 fileiras de 5 carteiras
+    function initStudents() {
+      state.students = [];
+      const genders = [
+        'boy', 'girl', 'boy', 'girl', 'boy',
+        'girl', 'boy', 'girl', 'boy', 'girl'
+      ];
+      for (let i = 0; i < 10; i++) {
+        const row = Math.floor(i / 5); // 0 = frente, 1 = trás
+        const col = i % 5;
+        const baseX = 0.24 + col * 0.165;
+        const baseY = 0.72 + row * 0.13;
+        state.students.push({
+          id: i,
+          gender: genders[i],
+          baseX,
+          baseY,
+          x: baseX,
+          y: baseY,
+          phase: i * 0.65
+        });
+      }
+    }
+
+    function resizeCanvas() {
+      const rect = shell.getBoundingClientRect();
+      canvas.width = Math.max(320, Math.floor(rect.width));
+      canvas.height = Math.max(480, Math.floor(rect.height));
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+
+    function showToast(msg, duration = 2200) {
+      feedbackToast.textContent = msg;
+      feedbackToast.classList.add('show');
+      if (state.toastTimer) clearTimeout(state.toastTimer);
+      state.toastTimer = setTimeout(() => {
+        feedbackToast.classList.remove('show');
+      }, duration);
+    }
+
+    function spawnHearts(normX, normY, count = 10) {
+      for (let i = 0; i < count; i++) {
+        state.particles.push({
+          x: normX + (Math.random() - 0.5) * 0.16,
+          y: normY + (Math.random() - 0.5) * 0.1,
+          vx: (Math.random() - 0.5) * 0.004,
+          vy: -0.003 - Math.random() * 0.004,
+          life: 1.0,
+          scale: 2.2 + Math.random() * 1.4
+        });
+      }
+    }
+
+    // Faz o botão fujão escapar da lousa para outra posição na tela
+    function dodgeButton(btnElement, labelText, toastMessage) {
+      audio.sfxDodge();
+      if (toastMessage) showToast(toastMessage, 1700);
+
+      // Esconde o espaço original na lousa e ativa o botão flutuante fora dela
+      btnElement.style.visibility = 'hidden';
+      runawayOptBtn.textContent = labelText;
+      runawayOptBtn.style.display = 'block';
+
+      const shellRect = shell.getBoundingClientRect();
+      const btnW = runawayOptBtn.offsetWidth || 150;
+      const btnH = runawayOptBtn.offsetHeight || 40;
+
+      const minX = 16;
+      const maxX = Math.max(minX + 10, shellRect.width - btnW - 16);
+      const minY = Math.floor(shellRect.height * 0.46);
+      const maxY = Math.max(minY + 10, shellRect.height - btnH - 75);
+
+      const randX = Math.floor(minX + Math.random() * (maxX - minX));
+      const randY = Math.floor(minY + Math.random() * (maxY - minY));
+
+      runawayOptBtn.style.left = randX + 'px';
+      runawayOptBtn.style.top = randY + 'px';
+    }
+
+    /**
+     * ============================================================================
+     * CONFIGURAÇÃO DOS 3 CENÁRIOS DE PERGUNTAS
+     * ============================================================================
+     */
+    function loadScene(sceneNum) {
+      state.scene = sceneNum;
+      state.answered = false;
+      state.mariLoveEyes = false;
+      state.studentsCheering = false;
+      state.studentsHugging = false;
+      state.mariX = 0.12;
+      runawayOptBtn.style.display = 'none';
+      bottomAction.innerHTML = '';
+      chalkOptions.innerHTML = '';
+      sceneBadge.textContent = `Cena ${sceneNum} de 3`;
+
+      // Reseta posição dos 10 alunos
+      state.students.forEach((st) => {
+        st.x = st.baseX;
+        st.y = st.baseY;
+      });
+
+      // ---------------- CENÁRIO 1 ----------------
+      if (sceneNum === 1) {
+        chalkQuestion.textContent = '1) Qual nome correto do marido da Prô Mari?';
+
+        const btnA = document.createElement('button');
+        btnA.className = 'chalk-opt-btn';
+        btnA.textContent = '(a) Wellington';
+
+        const btnB = document.createElement('button');
+        btnB.className = 'chalk-opt-btn';
+        btnB.textContent = '(b) Wéshington';
+
+        const btnC = document.createElement('button');
+        btnC.className = 'chalk-opt-btn';
+        btnC.textContent = '(c) Urso';
+
+        // Opção A: foge da lousa ao tocar/passar o mouse
+        const handleDodgeA = (e) => {
+          if (e) e.preventDefault();
+          if (state.answered) return;
+          dodgeButton(btnA, '(a) Wellington', 'Opa! Essa opção fugiu da lousa!');
+        };
+        btnA.addEventListener('touchstart', handleDodgeA, { passive: false });
+        btnA.addEventListener('mouseenter', handleDodgeA);
+        btnA.addEventListener('click', handleDodgeA);
+
+        // Se tentarem tocar no botão fujão fora da lousa, ele foge de novo
+        runawayOptBtn.ontouchstart = (e) => { e.preventDefault(); dodgeButton(btnA, runawayOptBtn.textContent, 'Impossível selecionar essa!'); };
+        runawayOptBtn.onmouseenter = () => dodgeButton(btnA, runawayOptBtn.textContent, 'Impossível selecionar essa!');
+        runawayOptBtn.onclick = (e) => { e.preventDefault(); dodgeButton(btnA, runawayOptBtn.textContent, 'Impossível selecionar essa!'); };
+
+        // Opção C: mensagem "você tem certeza? pense melhor" e some
+        btnC.addEventListener('click', () => {
+          if (state.answered) return;
+          audio.sfxDodge();
+          showToast('Você tem certeza? Pense melhor...', 2200);
+          btnC.classList.add('vanished');
+        });
+
+        // Opção B: correta!
+        btnB.addEventListener('click', () => {
+          if (state.answered) return;
+          state.answered = true;
+          audio.sfxCorrect();
+          runawayOptBtn.style.display = 'none';
+          btnB.classList.add('correct-selected');
+          spawnHearts(0.5, 0.55, 14);
+          showToast('Acertou! É Wéshington! ♥', 1800);
+
+          bottomAction.innerHTML = `
+            <button class="btn-next-scene" type="button" onclick="loadScene(2)">
+              Ir para a próxima cena &gt;
+            </button>
+          `;
+        });
+
+        chalkOptions.appendChild(btnA);
+        chalkOptions.appendChild(btnB);
+        chalkOptions.appendChild(btnC);
+      }
+
+      // ---------------- CENÁRIO 2 ----------------
+      else if (sceneNum === 2) {
+        chalkQuestion.textContent = '2) Qual dia a Prô Mari faz aniversário?';
+
+        const btnA = document.createElement('button');
+        btnA.className = 'chalk-opt-btn';
+        btnA.textContent = '(a) 29/05';
+
+        const btnB = document.createElement('button');
+        btnB.className = 'chalk-opt-btn';
+        btnB.textContent = '(b) 20/01';
+
+        const btnC = document.createElement('button');
+        btnC.className = 'chalk-opt-btn';
+        btnC.textContent = '(c) 25/09';
+
+        let lastDodgedBtn = btnA;
+        let lastDodgedText = '(a) 29/05';
+
+        const triggerDodge2 = (btn, text, e) => {
+          if (e) e.preventDefault();
+          if (state.answered) return;
+          // Restaura visibilidade do anterior se houver
+          if (lastDodgedBtn && lastDodgedBtn !== btn) {
+            lastDodgedBtn.style.visibility = 'visible';
+          }
+          lastDodgedBtn = btn;
+          lastDodgedText = text;
+          dodgeButton(btn, text, 'Será que você sabe?');
+        };
+
+        btnA.addEventListener('touchstart', (e) => triggerDodge2(btnA, '(a) 29/05', e), { passive: false });
+        btnA.addEventListener('mouseenter', (e) => triggerDodge2(btnA, '(a) 29/05', e));
+        btnA.addEventListener('click', (e) => triggerDodge2(btnA, '(a) 29/05', e));
+
+        btnB.addEventListener('touchstart', (e) => triggerDodge2(btnB, '(b) 20/01', e), { passive: false });
+        btnB.addEventListener('mouseenter', (e) => triggerDodge2(btnB, '(b) 20/01', e));
+        btnB.addEventListener('click', (e) => triggerDodge2(btnB, '(b) 20/01', e));
+
+        runawayOptBtn.ontouchstart = (e) => { e.preventDefault(); dodgeButton(lastDodgedBtn, lastDodgedText, 'Será que você sabe?'); };
+        runawayOptBtn.onmouseenter = () => dodgeButton(lastDodgedBtn, lastDodgedText, 'Será que você sabe?');
+        runawayOptBtn.onclick = (e) => { e.preventDefault(); dodgeButton(lastDodgedBtn, lastDodgedText, 'Será que você sabe?'); };
+
+        // Opção C: correta! Todos os alunos pulam levantando os braços e gritando "eeeee"
+        btnC.addEventListener('click', () => {
+          if (state.answered) return;
+          state.answered = true;
+          audio.sfxCheer();
+          runawayOptBtn.style.display = 'none';
+          btnC.classList.add('correct-selected');
+          state.studentsCheering = true;
+          spawnHearts(0.55, 0.65, 18);
+          showToast('25/09! A turma toda comemora: "EEEEE!" 🎉', 2200);
+
+          bottomAction.innerHTML = `
+            <button class="btn-next-scene" type="button" onclick="loadScene(3)">
+              Prosseguir &gt;
+            </button>
+          `;
+        });
+
+        chalkOptions.appendChild(btnA);
+        chalkOptions.appendChild(btnB);
+        chalkOptions.appendChild(btnC);
+      }
+
+      // ---------------- CENÁRIO 3 ----------------
+      else if (sceneNum === 3) {
+        chalkQuestion.textContent = '3) Quem é a melhor prô do mundo?';
+
+        const btnA = document.createElement('button');
+        btnA.className = 'chalk-opt-btn';
+        btnA.textContent = '(a) Prô Mari';
+
+        const btnB = document.createElement('button');
+        btnB.className = 'chalk-opt-btn';
+        btnB.textContent = '(b) Professora Mari';
+
+        const btnC = document.createElement('button');
+        btnC.className = 'chalk-opt-btn';
+        btnC.textContent = '(c) Prô Mariane';
+
+        // Seleção A: todos os alunos correm em direção à professora e a abraçam
+        btnA.addEventListener('click', () => {
+          audio.sfxCheer();
+          btnA.classList.add('correct-selected');
+          btnB.classList.remove('correct-selected');
+          state.mariLoveEyes = false;
+          state.studentsCheering = true;
+          state.studentsHugging = true;
+          spawnHearts(0.18, 0.66, 20);
+          showToast('Abraço coletivo na Prô Mari! ♥ (Teste as outras opções também!)', 2600);
+        });
+
+        // Seleção B: a professora fica com os olhos de coração
+        btnB.addEventListener('click', () => {
+          audio.sfxCorrect();
+          btnB.classList.add('correct-selected');
+          btnA.classList.remove('correct-selected');
+          state.studentsHugging = false;
+          state.studentsCheering = false;
+          state.mariLoveEyes = true;
+          spawnHearts(0.15, 0.60, 18);
+          showToast('A Prô Mari ficou apaixonada pela turma! 😍', 2400);
+        });
+
+        // Seleção C: tela preta 2s -> sinal de alerta + mensagem -> tela preta 2s -> carta aberta
+        btnC.addEventListener('click', () => {
+          if (state.answered) return;
+          state.answered = true;
+          btnC.classList.add('correct-selected');
+          chalkboardUI.classList.remove('active');
+
+          // 1. Tela preta por 2 segundos
+          alertBox.classList.add('hidden');
+          blackoutOverlay.classList.add('active');
+
+          setTimeout(() => {
+            // 2. Aparece sinal de alerta e mensagem dizendo que algo aconteceu
+            audio.sfxAlert();
+            alertBox.classList.remove('hidden');
+
+            setTimeout(() => {
+              // 3. Tela fica preta novamente por 2 segundos
+              alertBox.classList.add('hidden');
+
+              setTimeout(() => {
+                // 4. Aparece a carta aberta com a mensagem final
+                blackoutOverlay.classList.remove('active');
+                audio.sfxCheer();
+                letterModal.classList.add('active');
+              }, 2000);
+            }, 2200);
+          }, 2000);
+        });
+
+        chalkOptions.appendChild(btnA);
+        chalkOptions.appendChild(btnB);
+        chalkOptions.appendChild(btnC);
+      }
+    }
+
+    /**
+     * ============================================================================
+     * RENDERIZAÇÃO PIXEL ART NO CANVAS
+     * ============================================================================
+     */
+    function drawSprite(matrix, cx, cy, pixelSize, flipX = false) {
+      const rows = matrix.length;
+      const cols = matrix[0].length;
+      const startX = Math.floor(cx - (cols * pixelSize) / 2);
+      const startY = Math.floor(cy - (rows * pixelSize) / 2);
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const ch = matrix[r][c];
+          const color = PALETTE[ch];
+          if (!color) continue;
+          const drawCol = flipX ? cols - 1 - c : c;
+          ctx.fillStyle = color;
+          ctx.fillRect(
+            startX + drawCol * pixelSize,
+            startY + r * pixelSize,
+            pixelSize,
+            pixelSize
+          );
+        }
+      }
+    }
+
+    // Desenha o cenário da sala de aula em pixel art
+    function drawClassroomBackground(W, H) {
+      // Parede creme/amarelada clássica de escola
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillRect(0, 0, W, H * 0.62);
+
+      // Faixa azul na parede
+      ctx.fillStyle = '#3b82f6';
+      ctx.fillRect(0, H * 0.56, W, H * 0.06);
+
+      // Janela da sala à direita com céu azul
+      const winX = Math.floor(W * 0.72);
+      const winY = Math.floor(H * 0.34);
+      const winW = Math.floor(W * 0.22);
+      const winH = Math.floor(H * 0.18);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(winX - 4, winY - 4, winW + 8, winH + 8);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillRect(winX, winY, winW, winH);
+      // Cruz da janela
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(winX + winW / 2 - 2, winY, 4, winH);
+      ctx.fillRect(winX, winY + winH / 2 - 2, winW, 4);
+
+      // Piso de madeira / taco escolar
+      const floorY = Math.floor(H * 0.62);
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(0, floorY, W, H - floorY);
+
+      // Tábuas do piso em pixel art
+      ctx.fillStyle = '#92400e';
+      for (let y = floorY; y < H; y += 22) {
+        ctx.fillRect(0, y, W, 3);
+      }
+      for (let x = 0; x < W; x += 48) {
+        ctx.fillRect(x, floorY, 2, H - floorY);
+      }
+    }
+
+    function renderLoop() {
+      state.time += 0.016;
+      const t = state.time;
+      const W = canvas.width;
+      const H = canvas.height;
+      const pSize = Math.max(3, Math.floor(W / 92));
+
+      ctx.clearRect(0, 0, W, H);
+      drawClassroomBackground(W, H);
+
+      // TELA INICIAL: Prô Mari em destaque no centro com orelhas de Mickey e cabelo longo
+      if (state.screen === 'title') {
+        // Lousa decorativa atrás dela na tela inicial
+        const bx = Math.floor(W * 0.14);
+        const by = Math.floor(H * 0.29);
+        const bw = Math.floor(W * 0.72);
+        const bh = Math.floor(H * 0.24);
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(bx - 6, by - 6, bw + 12, bh + 12);
+        ctx.fillStyle = '#14532d';
+        ctx.fillRect(bx, by, bw, bh);
+
+        const bob = Math.sin(t * 4.5) * 4;
+        drawSprite(SPRITE_PRO_MARI, W * 0.5, H * 0.54 + bob, pSize + 3, false);
+        drawSprite(SPRITE_HEART, W * 0.30, H * 0.44 + Math.cos(t * 4) * 5, 3, false);
+        drawSprite(SPRITE_HEART, W * 0.70, H * 0.44 + Math.sin(t * 4) * 5, 3, false);
+      }
+
+      // CENÁRIOS 1, 2 E 3: Prô Mari na frente da lousa + 10 alunos sentados (5 meninos e 5 meninas)
+      else {
+        const mariY = Math.floor(H * 0.66);
+        const mariBob = Math.sin(t * 4) * 2;
+        const mariSprite = state.mariLoveEyes ? SPRITE_PRO_MARI_LOVE : SPRITE_PRO_MARI;
+
+        // Desenha a Prô Mari à esquerda da turma segurando a régua
+        drawSprite(mariSprite, W * state.mariX, mariY + mariBob, pSize + 1, false);
+
+        // Desenha os 10 alunos (5 meninos e 5 meninas)
+        state.students.forEach((st) => {
+          // Se estiver no abraço coletivo (Cenário 3 - Opção A), correm em direção à Prô Mari
+          const targetX = state.studentsHugging
+            ? 0.16 + (st.id % 3) * 0.045
+            : st.baseX;
+          const targetY = state.studentsHugging
+            ? 0.64 + Math.floor(st.id / 3) * 0.045
+            : st.baseY;
+
+          st.x += (targetX - st.x) * 0.08;
+          st.y += (targetY - st.y) * 0.08;
+
+          let jumpOffset = 0;
+          if (state.studentsCheering) {
+            jumpOffset = -Math.abs(Math.sin(t * 9 + st.phase)) * 16;
+          }
+
+          let spr;
+          if (st.gender === 'boy') {
+            spr = state.studentsCheering ? SPRITE_BOY_CHEER : SPRITE_BOY;
+          } else {
+            spr = state.studentsCheering ? SPRITE_GIRL_CHEER : SPRITE_GIRL;
+          }
+
+          const sx = W * st.x;
+          const sy = H * st.y + jumpOffset;
+          drawSprite(spr, sx, sy, pSize, st.x > 0.22);
+
+          // Balão "eeeee!" acima dos alunos no Cenário 2
+          if (state.studentsCheering && !state.studentsHugging && st.id % 2 === 0) {
+            ctx.fillStyle = '#fef08a';
+            ctx.font = '8px "Press Start 2P", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText('eeeee!', sx, sy - 26);
+          }
+        });
+      }
+
+      // Renderiza partículas de corações
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.life -= 0.013;
+        if (pt.life <= 0) {
+          state.particles.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = Math.max(0, pt.life);
+        drawSprite(SPRITE_HEART, pt.x * W, pt.y * H, Math.floor(pt.scale), false);
+        ctx.globalAlpha = 1;
+      }
+
+      requestAnimationFrame(renderLoop);
+    }
+
+    /**
+     * ============================================================================
+     * EVENTOS DE INTERAÇÃO
+     * ============================================================================
+     */
+    document.getElementById('start-btn').addEventListener('click', () => {
+      audio.startMusic();
+      audio.sfxCorrect();
+      state.screen = 'playing';
+      titleScreen.classList.add('hidden');
+      sceneBadge.classList.add('visible');
+      chalkboardUI.classList.add('active');
+      loadScene(1);
+    });
+
+    document.getElementById('audio-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      audio.init();
+      if (!audio.isPlaying) {
+        audio.startMusic();
+      } else {
+        const muted = audio.toggleMute();
+        e.currentTarget.textContent = muted ? '✕' : '♪';
+        showToast(muted ? 'Som desativado' : 'Música Anos 90 ativada!', 1300);
+      }
+    });
+
+    document.getElementById('replay-btn').addEventListener('click', () => {
+      audio.sfxClick();
+      letterModal.classList.remove('active');
+      blackoutOverlay.classList.remove('active');
+      chalkboardUI.classList.add('active');
+      loadScene(1);
+    });
+
+    window.onload = () => {
+      initStudents();
+      resizeCanvas();
+      renderLoop();
+    };
+  </script>
+</body>
+</html>
